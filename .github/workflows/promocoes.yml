@@ -3,7 +3,7 @@ name: Promocoes de Jogos
 on:
   schedule:
     
-cron: "/15 * * *"
+cron: '/15 * * *'
 workflow_dispatch:
 
 permissions:
@@ -12,7 +12,6 @@ permissions:
 jobs:
   buscar-promocoes:
     runs-on: ubuntu-latest
-
     steps:
       
 name: Baixar arquivos
@@ -22,7 +21,7 @@ name: Baixar arquivos
 name: Preparar Python
       uses: actions/setup-python@v5
       with:
-        python-version: "3.12"
+        python-version: '3.12'
 
       
 name: Executar sistema
@@ -32,7 +31,7 @@ name: Executar sistema
       run: python main.py
 
       
-name: Salvar histórico
+name: Salvar historico
       run: |
         git config user.name "Game Deals Bot"
         git config user.email "bot@users.noreply.github.com"
