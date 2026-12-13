@@ -1,3 +1,4 @@
+
 name: Teste
 
 on:
@@ -7,5 +8,4 @@ jobs:
   teste:
     runs-on: ubuntu-latest
     steps:
-      
-      run: echo "Funcionou!"
+      - run: echo "Funcionou!"
