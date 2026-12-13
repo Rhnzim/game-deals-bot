@@ -1,7 +1,11 @@
 name: Teste
-on: workflow_dispatch
+
+on:
+  workflow_dispatch:
+
 jobs:
-teste:
-runs-on: unbuntu-latest
-steps:
-- run: echo "Funcionou!"
+  teste:
+    runs-on: ubuntu-latest
+    steps:
+      
+      run: echo "Funcionou!"
