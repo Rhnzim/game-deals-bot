@@ -1,11 +1,38 @@
 
-name: Teste
+name: Promocoes de Jogos
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promocoes
+  cancel-in-progress: false
 
 jobs:
-  teste:
+  promocoes:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Funcionou!"
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Buscar promocoes
+        env:
+          ITAD_API_KEY: "${{ secrets.ITAD_API_KEY }}"
+          DISCORD_WEBHOOK: "${{ secrets.DISCORD_WEBHOOK }}"
+        run: python main.py
+
+      - name: Salvar historico
+        run: |
+          git config user.name "Game Deals Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add seen_deals.json
+          git diff --cached --quiet || git commit -m "Atualizar historico"
+          git push
