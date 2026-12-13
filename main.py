@@ -4,6 +4,7 @@ import json
 import time
 import urllib.request
 import urllib.parse
+import urllib.error
 from pathlib import Path
 
 API_KEY = os.environ["ITAD_API_KEY"].strip()
@@ -32,16 +33,32 @@ def get_deals():
             }
         )
 
-        with urllib.request.urlopen(request, timeout=30) as response:
-            data = json.loads(response.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                data = json.loads(response.read().decode("utf-8"))
+
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                print("Limite da API atingido.")
+                print("Retry-After:", e.headers.get("Retry-After", "Nao informado"))
+                raise SystemExit(1)
+            raise
 
         deals.extend(data.get("list", []))
+
+        print("Pagina consultada:", page + 1)
+        print("Ofertas encontradas:", len(deals))
 
         if not data.get("hasMore"):
             return deals
 
-        offset = data.get("nextOffset", offset + 200)
-        time.sleep(1)
+        next_offset = data.get("nextOffset", offset + 200)
+
+        if next_offset <= offset:
+            raise RuntimeError("Erro na paginacao da API")
+
+        offset = next_offset
+        time.sleep(10)
 
     raise RuntimeError("Limite de paginas atingido")
 
@@ -105,6 +122,7 @@ def main():
     deals = get_deals()
 
     old_signatures = set()
+
     if STATE_FILE.exists():
         old_signatures = set(
             json.loads(STATE_FILE.read_text(encoding="utf-8"))
