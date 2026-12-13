@@ -1,11 +1,13 @@
+
 import os
 import json
+import time
 import urllib.request
 import urllib.parse
 from pathlib import Path
 
-API_KEY = os.environ["ITAD_API_KEY"]
-WEBHOOK = os.environ["DISCORD_WEBHOOK"]
+API_KEY = os.environ["ITAD_API_KEY"].strip()
+WEBHOOK = os.environ["DISCORD_WEBHOOK"].strip()
 
 STATE_FILE = Path("seen_deals.json")
 API_URL = "https://api.isthereanydeal.com/deals/v2"
@@ -14,17 +16,20 @@ def get_deals():
     deals = []
     offset = 0
 
-    while True:
+    for page in range(100):
         params = urllib.parse.urlencode({
+            "key": API_KEY,
             "country": "BR",
             "limit": 200,
-            "offset": offset,
-            "sort": "-cut"
+            "offset": offset
         })
 
         request = urllib.request.Request(
             f"{API_URL}?{params}",
-            headers={"ITAD-API-Key": API_KEY}
+            headers={
+                "Accept": "application/json",
+                "User-Agent": "GameDealsBot/1.0"
+            }
         )
 
         with urllib.request.urlopen(request, timeout=30) as response:
@@ -33,11 +38,12 @@ def get_deals():
         deals.extend(data.get("list", []))
 
         if not data.get("hasMore"):
-            break
+            return deals
 
         offset = data.get("nextOffset", offset + 200)
+        time.sleep(1)
 
-    return deals
+    raise RuntimeError("Limite de paginas atingido")
 
 def deal_signature(item):
     deal = item.get("deal", {})
@@ -67,25 +73,33 @@ def send_message(item):
         "embeds": [{
             "title": f"🎮 {title}",
             "url": url,
+            "color": 10181046,
             "description": (
                 f"**Loja:** {store}\n"
-                f"**Preço:** {currency} {amount}\n"
+                f"**Preco:** {currency} {amount:.2f}\n"
                 f"**Desconto:** {discount}%\n\n"
-                f"[Ver promoção]({url})"
-            )
+                f"[Ver promocao]({url})"
+            ),
+            "footer": {
+                "text": "Fonte: IsThereAnyDeal"
+            }
         }]
     }
 
-    payload = json.dumps(message).encode("utf-8")
     request = urllib.request.Request(
         WEBHOOK,
-        data=payload,
-        headers={"Content-Type": "application/json"},
+        data=json.dumps(message).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "GameDealsBot/1.0"
+        },
         method="POST"
     )
 
     with urllib.request.urlopen(request, timeout=30) as response:
         response.read()
+
+    time.sleep(1)
 
 def main():
     deals = get_deals()
@@ -96,25 +110,24 @@ def main():
             json.loads(STATE_FILE.read_text(encoding="utf-8"))
         )
 
+        for item in deals:
+            if deal_signature(item) not in old_signatures:
+                send_message(item)
+                print("Promocao enviada:", item.get("title"))
+    else:
+        print("Primeira execucao: registrando ofertas existentes.")
+
     new_signatures = {
         deal_signature(item) for item in deals
     }
-
-    if not old_signatures:
-        print("Primeira execução: cadastrando promoções existentes.")
-    else:
-        for item in deals:
-            signature = deal_signature(item)
-            if signature not in old_signatures:
-                send_message(item)
-                print("Promoção enviada:", item.get("title"))
 
     STATE_FILE.write_text(
         json.dumps(sorted(new_signatures), ensure_ascii=False),
         encoding="utf-8"
     )
 
-    print("Consulta concluída. Ofertas encontradas:", len(deals))
+    print("Consulta concluida.")
+    print("Ofertas encontradas:", len(deals))
 
 if __name__ == "__main__":
     main()
